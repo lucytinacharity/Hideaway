@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Hideaway</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hideaway">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f5f1">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* ---- Theme: change these to change the whole look ---- */
+:root {
+  --bg: #f6f5f1; --surface: #ffffff; --ink: #2b2926; --faint: #6d6861; --line: #dedbd3; --accent: #a4543d;
+  --serif: ui-serif, "New York", Georgia, serif;
+  --sans: system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.4 var(--sans); touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input[type=text] { -webkit-user-select: text; user-select: text; font: inherit; color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .3; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.screen { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+h1 { font: 400 44px/1.1 var(--serif); margin: 0; }
+.btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.btn.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn.bad { color: #a8322a; }
+.btn.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.plain { min-height: 44px; padding: 0 8px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line); }
+.field { width: 100%; height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0 14px; }
+
+/* Lock and install screens */
+.centre { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; overflow: auto; }
+.centre p { margin: 0; color: var(--faint); max-width: 34em; min-height: 1.4em; }
+.centre ol { text-align: left; margin: 0; padding-left: 1.3em; line-height: 1.9; }
+.dots { display: flex; gap: 18px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.dots i.on { background: var(--ink); }
+.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+.pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px 24px; }
+.pad button { width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font: 28px var(--serif); }
+.pad button:active { background: var(--line); }
+.pad .del { background: none; border: 0; font: 16px var(--sans); }
+
+/* Home */
+#home { display: flex; flex-direction: column; }
+#home header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 16px 28px 10px; }
+#home h1 { font-size: 34px; margin-right: auto; }
+#backupNote { color: var(--faint); font-size: 14px; }
+#grid { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 28px 40px; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 22px; align-content: start; }
+.card { text-align: left; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; align-self: start; }
+.card canvas, .card .blank { display: block; width: 100%; aspect-ratio: 3/4; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.card .blank { border: 1.5px dashed var(--faint); background: none; display: grid; place-items: center; font: 40px var(--serif); }
+.card b { display: block; font: 400 17px/1.3 var(--serif); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card small { color: var(--faint); font-size: 13px; }
+
+/* Editor */
+#editor { display: grid; grid-template: "bar" auto "stage" minmax(0,1fr) "tray" auto / minmax(0,1fr); }
+#bar { grid-area: bar; display: flex; align-items: center; gap: 6px; padding: 8px 16px; }
+#bar .name { flex: 1; min-width: 90px; margin: 0 8px; }
+#title { width: 100%; border: 0; background: none; padding: 0; font: 22px/1.2 var(--serif); }
+#date { color: var(--faint); font-size: 13px; }
+.ic { width: 42px; height: 44px; display: grid; place-items: center; border-radius: 8px; }
+.ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#modes { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+#modes button { min-height: 42px; padding: 0 14px; }
+#modes button.on { background: var(--ink); color: #fff; }
+#stage { grid-area: stage; position: relative; margin: 4px 16px; }
+#page { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); touch-action: none; }
+#page > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#live { mix-blend-mode: multiply; pointer-events: none; }
+#stickers { position: absolute; inset: 0; }
+#page:not(.decorate) #stickers { pointer-events: none; }
+#page.decorate #ink { pointer-events: none; }
+.sticker { position: absolute; touch-action: none; white-space: pre; line-height: 1.2; font-family: var(--serif); text-align: center; }
+.sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sticker.sel { outline: 1.5px dashed var(--faint); outline-offset: 5px; }
+#tray { grid-area: tray; min-height: 196px; padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+.sheet { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; }
+.sheet button { flex: none; width: 50px; height: 50px; padding: 6px; }
+.sheet svg { width: 100%; height: 100%; overflow: visible; }
+.sw { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--line); flex: none; }
+.sw.on { box-shadow: 0 0 0 2px var(--ink); }
+input[type=color] { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(#c7755c,#ebc46b,#8fa885,#85adc9,#ad9cc9,#c7755c); -webkit-appearance: none; appearance: none; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 6px; }
+input[type=color]::-webkit-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+.thick { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
+.thick.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.thick i { background: var(--ink); border-radius: 50%; }
+.range { display: flex; align-items: center; gap: 8px; }
+input[type=range] { width: 150px; accent-color: var(--ink); height: 36px; }
+.note { color: var(--faint); font-size: 13px; }
+@media (orientation: landscape) and (min-width: 900px) {
+  #editor { grid-template: "bar bar" auto "tray stage" minmax(0,1fr) / 232px minmax(0,1fr); }
+  #tray { justify-content: flex-start; overflow-y: auto; gap: 14px; padding-top: 14px; }
+  .sheet { flex-wrap: wrap; overflow: visible; justify-content: center; }
+}
+@media (max-width: 700px) { #modes button { padding: 0 8px; } #bar { flex-wrap: wrap; } }
+
+dialog { border: 0; border-radius: 16px; padding: 24px; width: min(400px, 88vw); color: inherit; background: var(--surface); }
+dialog::backdrop { background: rgba(43,41,38,.35); }
+dialog h2 { font: 400 24px/1.2 var(--serif); margin: 0 0 8px; }
+dialog p { margin: 0 0 16px; color: var(--faint); }
+dialog .row { justify-content: flex-end; margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<section id="install" class="screen centre" hidden>
+  <h1>Hideaway</h1>
+  <p>Put me on your Home Screen first. Your diary lives in the Home Screen app, not in this Safari tab.</p>
+  <ol>
+    <li>Tap Safari's <b>Share</b> button</li>
+    <li>Choose <b>Add to Home Screen</b></li>
+    <li>If you see <b>Open as Web App</b>, leave it on</li>
+    <li>Tap <b>Add</b>, then open Hideaway from its icon</li>
+  </ol>
+  <button class="plain" id="peek">Just have a look here</button>
+</section>
+
+<section id="lock" class="screen centre" hidden>
+  <h1>Hideaway</h1>
+  <p id="lockMsg" aria-live="polite"></p>
+  <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+  <div class="pad" id="pad"></div>
+  <button class="plain" id="lockAlt" hidden></button>
+</section>
+
+<section id="home" class="screen" hidden>
+  <header>
+    <h1>Hideaway</h1>
+    <span id="backupNote"></span>
+    <button class="btn" id="backup">Back up</button>
+    <button class="btn" id="restore">Restore</button>
+    <button class="btn" id="newCode">Passcode</button>
+    <button class="btn" id="lockNow">Lock</button>
+  </header>
+  <div id="grid"></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</section>
+
+<section id="editor" class="screen" hidden>
+  <div id="bar">
+    <button class="ic" id="back" aria-label="All pages"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v5H4zM14 15h6v5h-6z"/></svg></button>
+    <div class="name"><input type="text" id="title" placeholder="Untitled" aria-label="Page title" maxlength="80" autocomplete="off"><div id="date"></div></div>
+    <div id="modes"><button data-m="draw">Draw</button><button data-m="decorate">Decorate</button><button data-m="paper">Paper</button></div>
+    <button class="ic" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-3"/></svg></button>
+    <button class="ic" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11H10a5 5 0 000 10h3"/></svg></button>
+    <button class="ic" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="ic" id="next" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="ic" id="add" aria-label="New page"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="ic" id="bin" aria-label="Delete page"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+  </div>
+  <div id="stage"><div id="page">
+    <canvas id="paper" width="1800" height="2400"></canvas>
+    <div id="stickers"></div>
+    <canvas id="ink" width="1800" height="2400"></canvas>
+    <canvas id="live" width="1800" height="2400"></canvas>
+  </div></div>
+  <div id="tray"></div>
+</section>
+
+<dialog id="dlg"><h2></h2><p></p><input type="text" class="field" autocomplete="off"><div class="row"><button class="btn" data-a="no"></button><button class="btn main" data-a="yes"></button></div></dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const W = 900, H = 1200, RES = 2;
+
+/* ---------- Colours and wording ---------- */
+const COLOURS = { ink:'#2b2926', clay:'#c7755c', blush:'#e6a8ab', butter:'#ebc46b', sage:'#8fa885', sky:'#85adc9', lilac:'#ad9cc9' };
+const PENS = ['#2b2926','#7d7872','#a8322a','#c7755c','#d9799a','#d9a21b','#5f8a5a','#3f78a8','#7b62a8'];
+const TINTS = { white:'#ffffff', cream:'#fdf8e8', blush:'#fdf0f0', sage:'#eef5eb', sky:'#ebf5fd', lilac:'#f3f0fd' };
+const PAPERS = ['plain','lined','dotted','grid'];
+const WRONG = ['Nope. Nice try, though.','Meow. (That means no.)','Suspicious behaviour noted.','Close! Actually, no idea if it was close.','The cat saw that.','Bold guess. Wrong, but bold.'];
+const TOOLS = { pen:{ name:'Pen', sizes:[2.5,4.5,8] }, pencil:{ name:'Pencil', sizes:[3.5,7,14] }, hl:{ name:'Highlighter', sizes:[18,30,46] }, eraser:{ name:'Eraser', sizes:[14,32,70] } };
+
+/* ---------- Stickers, drawn as shapes on a 100 x 100 square ----------
+   Each part is [path, colour]. 'c' is whichever colour you pick. */
+const circ = (x,y,r,ry=r) => `M${x-r} ${y}a${r} ${ry} 0 1 0 ${2*r} 0a${r} ${ry} 0 1 0 ${-2*r} 0Z`;
+const burst = (n,R,r) => Array.from({length:2*n},(_,i)=>{ const a=Math.PI*i/n-Math.PI/2, q=i%2?r:R; return (i?'L':'M')+(50+q*Math.cos(a)).toFixed(1)+' '+(50+q*Math.sin(a)).toFixed(1); }).join('')+'Z';
+const petals = Array.from({length:6},(_,i)=>[circ(50+27*Math.cos(i*Math.PI/3),50+27*Math.sin(i*Math.PI/3),19),'c']);
+const K='#2b2926', L='#fffdf7', Y='#ebc46b';
+const ART = {
+  heart:['blush',[['M50 90C20 68 7 50 7 32C7 18 18 9 30 9C39 9 46 14 50 22C54 14 61 9 70 9C82 9 93 18 93 32C93 50 80 68 50 90Z','c']]],
+  star:['butter',[[burst(5,47,22),'c']]],
+  moon:['lilac',[['M62 7A44 44 0 1 0 93 66A37 37 0 0 1 62 7Z','c']]],
+  sun:['butter',[[burst(12,47,34),'c'],[circ(50,50,24),L],[circ(42,47,3),K],[circ(58,47,3),K],['M42 56Q50 65 58 56Q50 60 42 56Z',K]]],
+  cloud:['sky',[['M27 78A21 21 0 0 1 24 37A25 25 0 0 1 70 30A24 24 0 0 1 75 78Z','c']]],
+  sparkle:['butter',[['M50 4Q55 45 96 50Q55 55 50 96Q45 55 4 50Q45 45 50 4Z','c']]],
+  cat:['ink',[['M13 46L15 9L38 23Q50 20 62 23L85 9L87 46Q90 90 50 91Q10 90 13 46Z','c'],[circ(34,50,7),Y],[circ(66,50,7),Y],[circ(34,50,2,6),K],[circ(66,50,2,6),K],['M46 62H54L50 67Z','#e6a8ab'],[circ(50,75,4,5),'#e6a8ab']]],
+  paw:['clay',[[circ(18,46,10,13),'c'],[circ(38,24,11,14),'c'],[circ(62,24,11,14),'c'],[circ(82,46,10,13),'c'],['M50 46C66 46 80 66 76 80C72 92 60 84 50 84C40 84 28 92 24 80C20 66 34 46 50 46Z','c']]],
+  fish:['sky',[['M66 50L95 26V74Z','c'],['M5 50Q36 14 74 50Q36 86 5 50Z','c'],[circ(25,46,4),K]]],
+  leaf:['sage',[['M14 86Q2 18 90 10Q92 88 14 86Z','c'],['M13 88Q40 52 72 28Q44 56 17 90Z',L]]],
+  flower:['blush',[...petals,[circ(50,50,15),Y]]],
+  mushroom:['clay',[['M38 52H62L66 88Q50 96 34 88Z',L],['M6 56Q8 10 50 10Q92 10 94 56Q50 66 6 56Z','c'],[circ(34,34,7),L],[circ(60,26,6),L],[circ(72,45,6),L]]],
+  drop:['sky',[['M50 5Q86 50 82 66A32 32 0 0 1 18 66Q14 50 50 5Z','c']]],
+  bolt:['butter',[['M60 4L16 56H45L37 96L84 40H54Z','c']]],
+  mug:['clay',[['M66 38H78A17 17 0 0 1 78 74H64ZM70 47V65H77A9 9 0 0 0 77 47Z','c'],['M14 32H72V74Q72 88 58 88H28Q14 88 14 74Z','c'],['M30 24Q24 17 30 10Q36 4 32 -2Q42 5 36 12Q32 18 34 24Z',L],['M50 24Q44 17 50 10Q56 4 52 -2Q62 5 56 12Q52 18 54 24Z',L]]],
+  cake:['blush',[['M12 50H88V90H12Z',L],['M12 42Q12 34 20 34H80Q88 34 88 42V58Q82 68 75.500 58Q69 68 62.500 58Q56 68 50 58Q44 68 37.500 58Q31 68 24.500 58Q18 68 12 58Z','c'],['M46 14H54V34H46Z','#85adc9'],['M50 0Q58 9 50 14Q42 9 50 0Z',Y]]],
+  gift:['sage',[['M14 44H86V92H14Z','c'],['M8 28H92V46H8Z','c'],['M44 28H56V92H44Z',L],['M50 28Q18 24 28 8Q42 2 50 28Q58 2 72 8Q82 24 50 28Z',L]]],
+  note:['ink',[['M36 16L84 6V66H76V28L44 34V80H36Z','c'],[circ(30,80,14,11),'c'],[circ(70,68,14,11),'c']]],
+  letter:['lilac',[['M8 22H92V80H8Z','c'],['M8 22L50 56L92 22L92 30L50 64L8 30Z',L]]],
+  bookmark:['clay',[['M24 6H76V94L50 72L24 94Z','c']]]
+};
+const partFill = (f,c) => f==='c' ? COLOURS[c] : f;
+function artSVG(name, colour) {
+  const parts = ART[name][1];
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-linejoin="round"><g stroke="#d8d4ca" stroke-width="12">${parts.map(p=>`<path d="${p[0]}"/>`).join('')}</g><g stroke="#fff" stroke-width="10">${parts.map(p=>`<path d="${p[0]}"/>`).join('')}</g></g><g fill-rule="evenodd">${parts.map(p=>`<path d="${p[0]}" fill="${partFill(p[1],colour)}"/>`).join('')}</g></svg>`;
+}
+
+/* ---------- Storage: everything stays on this device ---------- */
+let db;
+const openDB = () => new Promise((ok, no) => {
+  const r = indexedDB.open('hideaway', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('pages', { keyPath: 'id' });
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const tx = (mode, run) => new Promise((ok, no) => {
+  const t = db.transaction('pages', mode), q = run(t.objectStore('pages'));
+  t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error);
+});
+const conf = { get: k => localStorage.getItem('hideaway.' + k), set: (k, v) => localStorage.setItem('hideaway.' + k, v) };
+
+let pages = [], cur = null, dirty = new Set(), saveTimer;
+async function flush() {
+  clearTimeout(saveTimer);
+  const ids = [...dirty]; dirty.clear();
+  const list = pages.filter(p => ids.includes(p.id));
+  if (!list.length) return;
+  try { await tx('readwrite', s => { list.forEach(p => s.put(p)); }); }
+  catch (e) { ids.forEach(i => dirty.add(i)); ask({ title:"That didn't save", text:'Your iPad may be out of space. Back up before closing the app. (' + (e && e.message || 'unknown') + ')', yes:'OK' }); }
+}
+function touch() { cur.modified = Date.now(); dirty.add(cur.id); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 400); }
+
+/* ---------- Dialog ---------- */
+function ask({ title, text = '', yes, no, input, bad }) {
+  const d = $('dlg'), f = d.querySelector('input'), [n, y] = d.querySelectorAll('button');
+  if (d.open) d.close();
+  d.querySelector('h2').textContent = title; d.querySelector('p').textContent = text; d.querySelector('p').hidden = !text;
+  f.hidden = input === undefined; f.value = ''; f.placeholder = input || ''; f.setAttribute('aria-label', title);
+  y.textContent = yes; n.textContent = no || ''; n.hidden = !no; y.classList.toggle('bad', !!bad); y.classList.toggle('main', !bad);
+  d.returnValue = '';
+  return new Promise(ok => {
+    n.onclick = () => d.close(''); y.onclick = () => d.close('yes');
+    f.onkeydown = e => { if (e.key === 'Enter') d.close('yes'); };
+    d.onclose = () => ok(d.returnValue === 'yes' ? (input === undefined ? true : f.value.trim()) : null);
+    d.showModal(); if (input !== undefined) f.focus();
+  });
+}
+
+/* ---------- Screens ---------- */
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
+
+/* ---------- Passcode ---------- */
+const hash = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode((conf.get('salt') || '') + t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+let code = '', first = '', lockMode = '', misses = 0, unlocked = false, busy = false;
+function lockScreen(mode) {
+  lockMode = mode; code = first = ''; busy = false; show('lock'); dots();
+  if (mode === 'enter') { unlocked = false; misses = 0; }
+  $('lockMsg').textContent = mode === 'enter' ? 'Who goes there?' : 'Pick a 4-digit passcode';
+  $('lockAlt').hidden = mode !== 'change'; $('lockAlt').textContent = 'Cancel';
+}
+const dots = () => [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < code.length));
+async function press(k) {
+  if (busy) return;
+  if (k === 'Delete') code = code.slice(0, -1); else if (code.length < 4) code += k;
+  dots(); if (code.length < 4) return;
+  busy = true;
+  const typed = code; code = '';
+  if (lockMode === 'enter') {
+    if (await hash(typed) === conf.get('code')) { busy = false; return enter(); }
+    $('lockMsg').textContent = WRONG[misses++ % WRONG.length];
+    $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
+    if (misses >= 3 && conf.get('word')) { $('lockAlt').hidden = false; $('lockAlt').textContent = 'Forgotten it?'; }
+  } else if (!first) { first = typed; $('lockMsg').textContent = 'And once more to confirm'; }
+  else if (first === typed) {
+    const word = await ask({ title:'Pick a recovery word', text:"If you forget your passcode, this gets you back in. You can skip it, but then there's no way round a forgotten passcode.", input:'Something only you would say', yes:'Save', no:'Skip' });
+    if (lockMode === 'enter') return;
+    conf.set('salt', crypto.randomUUID()); conf.set('code', await hash(typed));
+    conf.set('word', word ? await hash(word.toLowerCase()) : '');
+    busy = false; return enter();
+  } else { first = ''; $('lockMsg').textContent = "Those didn't match. Start again?"; }
+  setTimeout(() => { busy = false; dots(); }, 180);
+}
+for (const k of ['1','2','3','4','5','6','7','8','9','','0','Delete']) {
+  const b = document.createElement(k ? 'button' : 'span'); b.textContent = k; if (k === 'Delete') b.className = 'del';
+  if (k) b.onclick = () => press(k); $('pad').append(b);
+}
+addEventListener('keydown', e => { if ($('lock').hidden || $('dlg').open) return; if (/^\d$/.test(e.key)) press(e.key); if (e.key === 'Backspace') press('Delete'); });
+$('lockAlt').onclick = async () => {
+  if (lockMode === 'change') return enter();
+  const w = await ask({ title:'Your recovery word?', input:'Recovery word', yes:'Check', no:'Cancel' });
+  if (!w) return;
+  if (await hash(w.toLowerCase()) === conf.get('word')) lockScreen('new'); else $('lockMsg').textContent = "That's not the word either.";
+};
+function enter() { unlocked = true; if (cur && pages.includes(cur)) openPage(cur); else goHome(); }
+
+/* ---------- Drawing ---------- */
+const inkC = $('ink'), ink = inkC.getContext('2d'), live = $('live').getContext('2d');
+const noise = (() => { let s = 7; return Float32Array.from({ length: 128 * 128 }, () => (s = (s * 16807) % 2147483647) / 2147483647); })();
+const grains = {};
+// Pencil grain: the same speckle at three strengths, so pressing harder fills in more of it.
+function grain(ctx, colour, level) {
+  const key = colour + level;
+  if (!grains[key]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), d = x.createImageData(128, 128), n = parseInt(colour.slice(1), 16);
+    for (let i = 0; i < noise.length; i++) { d.data[i*4] = n >> 16; d.data[i*4+1] = n >> 8 & 255; d.data[i*4+2] = n & 255; d.data[i*4+3] = noise[i] < [.42,.6,.8][level] ? 255 : 0; }
+    x.putImageData(d, 0, 0); grains[key] = c;
+  }
+  return ctx.createPattern(grains[key], 'repeat');
+}
+function setup(ctx, s) {
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.globalAlpha = 1; ctx.strokeStyle = ctx.fillStyle = s.c;
+  ctx.globalCompositeOperation = s.t === 'eraser' ? 'destination-out' : 'source-over';
+}
+function widthAt(s, p) { return s.t === 'pen' ? s.w * (.35 + 1.3 * p) : s.t === 'pencil' ? s.w * (.6 + .8 * p) : s.w; }
+// Draws the piece of a line that ends at point i.
+function segment(ctx, s, i) {
+  const a = s.p, n = i * 3, pr = a[n+2];
+  ctx.lineWidth = widthAt(s, pr);
+  if (s.t === 'pencil') ctx.strokeStyle = s.g[pr < .3 ? 0 : pr < .6 ? 1 : 2];
+  ctx.beginPath();
+  if (i === 1) ctx.moveTo(a[0], a[1]); else ctx.moveTo((a[n-6] + a[n-3]) / 2, (a[n-5] + a[n-2]) / 2);
+  ctx.quadraticCurveTo(a[n-3], a[n-2], (a[n-3] + a[n]) / 2, (a[n-2] + a[n+1]) / 2);
+  ctx.stroke();
+}
+function finish(ctx, s) {
+  const a = s.p, n = a.length - 3;
+  ctx.lineWidth = widthAt(s, a[n+2]); if (s.t === 'pencil') ctx.strokeStyle = s.g[1];
+  ctx.beginPath();
+  if (n) { ctx.moveTo((a[n-3] + a[n]) / 2, (a[n-2] + a[n+1]) / 2); ctx.lineTo(a[n], a[n+1]); } else { ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + .01, a[1]); }
+  ctx.stroke();
+}
+const prep = (ctx, s) => s.t === 'pencil' ? { ...s, g: [0,1,2].map(l => grain(ctx, s.c, l)) } : s;
+function marker(ctx, s) {
+  const a = s.p; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+  if (a.length === 3) ctx.lineTo(a[0] + .01, a[1]);
+  for (let n = 3; n < a.length; n += 3) ctx.quadraticCurveTo(a[n-3], a[n-2], (a[n-3] + a[n]) / 2, (a[n-2] + a[n+1]) / 2);
+  ctx.globalAlpha = .38; ctx.stroke(); ctx.globalAlpha = 1;
+}
+function stroke(ctx, s) {
+  if (s.t === 'hl') { ctx.globalCompositeOperation = 'destination-over'; marker(ctx, s); ctx.globalCompositeOperation = 'source-over'; return; }
+  const q = prep(ctx, s); setup(ctx, s);
+  for (let i = 1; i < s.p.length / 3; i++) segment(ctx, q, i);
+  finish(ctx, q); ctx.globalCompositeOperation = 'source-over';
+}
+function redraw() { ink.setTransform(1,0,0,1,0,0); ink.clearRect(0, 0, W*RES, H*RES); ink.setTransform(RES,0,0,RES,0,0); cur.strokes.forEach(s => stroke(ink, s)); }
+
+let tool = TOOLS[conf.get('tool')] ? conf.get('tool') : 'pen', colour = conf.get('colour') || PENS[0], hlColour = conf.get('hlColour') || '#ebc46b';
+let sizes = { pen:1, pencil:1, hl:1, eraser:1 }, finger = conf.get('finger') === '1', mode = 'draw';
+let act = null, box, raf;
+function addPoint(e) {
+  const x = (e.clientX - box.left) / box.width * W, y = (e.clientY - box.top) / box.height * H, a = act.s.p, n = a.length;
+  let p = e.pointerType === 'pen' ? (e.pressure || .1) : .5;
+  if (n) { if (Math.hypot(x - a[n-3], y - a[n-2]) < 1) return; p = a[n-1] * .6 + p * .4; }
+  a.push(Math.round(x*10)/10, Math.round(y*10)/10, Math.round(p*100)/100);
+  if (n && act.s.t !== 'hl') segment(ink, act.q, n / 3);
+}
+const showLive = () => { raf = 0; live.setTransform(1,0,0,1,0,0); live.clearRect(0, 0, W*RES, H*RES); live.setTransform(RES,0,0,RES,0,0); if (act && act.s.t === 'hl') marker(live, act.s); };
+inkC.addEventListener('pointerdown', e => {
+  if (mode !== 'draw' || e.button > 0) return;
+  e.preventDefault(); $('title').blur();
+  if (e.pointerType === 'pen') { if (!conf.get('pen')) { conf.set('pen', '1'); tray(); } }
+  else if (e.pointerType === 'touch' && !finger) { if (!conf.get('pen')) hint(); return; }
+  if (act) { if (act.type === 'touch' && e.pointerType === 'pen') cancel(); else return; }
+  box = inkC.getBoundingClientRect(); try { inkC.setPointerCapture(e.pointerId); } catch {}
+  const s = { t: tool, c: tool === 'hl' ? hlColour : colour, w: TOOLS[tool].sizes[sizes[tool]], p: [] };
+  act = { id: e.pointerId, type: e.pointerType, s, q: prep(ink, s) };
+  if (tool !== 'hl') setup(ink, s);
+  addPoint(e);
+});
+inkC.addEventListener('pointermove', e => {
+  if (!act || e.pointerId !== act.id) return;
+  const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  (list.length ? list : [e]).forEach(addPoint);
+  if (act.s.t === 'hl' && !raf) raf = requestAnimationFrame(showLive);
+});
+inkC.addEventListener('pointerup', e => {
+  if (!act || e.pointerId !== act.id) return;
+  const s = act.s;
+  if (s.t !== 'hl') { finish(ink, act.q); ink.globalCompositeOperation = 'source-over'; }
+  act = null; remember(); cur.strokes = [...cur.strokes, s];
+  if (s.t === 'hl') { stroke(ink, s); showLive(); }
+  touch(); buttons();
+});
+function cancel() { act = null; showLive(); redraw(); }
+inkC.addEventListener('pointercancel', e => { if (act && e.pointerId === act.id) cancel(); });
+for (const t of ['touchstart','touchmove']) $('page').addEventListener(t, e => e.preventDefault(), { passive: false });
+addEventListener('gesturestart', e => e.preventDefault());
+let hinted = false;
+function hint() { if (hinted) return; hinted = true; ask({ title:'Pencil only', text:'Fingers are ignored so your palm can rest on the page. Turn on "Draw with finger" if you want to use one.', yes:'Got it' }); }
+
+/* ---------- Undo ---------- */
+let past = [], future = [];
+const snap = () => ({ strokes: cur.strokes, stickers: cur.stickers.map(s => ({ ...s })), paper: cur.paper, tint: cur.tint });
+function remember() { past.push(snap()); if (past.length > 100) past.shift(); future = []; }
+function step(from, to) { if (!from.length || act) return; to.push(snap()); Object.assign(cur, from.pop()); selected = null; touch(); drawAll(); }
+$('undo').onclick = () => step(past, future);
+$('redo').onclick = () => step(future, past);
+function buttons() {
+  const i = pages.indexOf(cur);
+  $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('prev').disabled = i <= 0; $('next').disabled = i >= pages.length - 1;
+}
+
+/* ---------- Paper ---------- */
+function drawPaper(ctx, page) {
+  ctx.fillStyle = TINTS[page.tint]; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = ctx.fillStyle = 'rgba(43,41,38,.2)'; ctx.lineWidth = 1; ctx.beginPath();
+  if (page.paper === 'lined') for (let y = 80; y < H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  if (page.paper === 'grid') { for (let y = 40; y < H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); } for (let x = 30; x < W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } }
+  if (page.paper === 'dotted') { for (let y = 40; y < H; y += 40) for (let x = 30; x < W; x += 40) { ctx.moveTo(x + 1.8, y); ctx.arc(x, y, 1.8, 0, 7); } ctx.fillStyle = 'rgba(43,41,38,.28)'; ctx.fill(); }
+  else ctx.stroke();
+}
+
+/* ---------- Stickers on the page ---------- */
+let selected = null;
+function placeStickers() {
+  const k = $('page').clientWidth / W, box = $('stickers'); box.replaceChildren();
+  for (const s of cur.stickers) {
+    const el = document.createElement('div'); el.className = 'sticker' + (s.id === selected ? ' sel' : ''); el.dataset.id = s.id;
+    if (s.kind === 'art') { el.innerHTML = artSVG(s.v, s.c); el.style.width = el.style.height = 100 * s.size * k + 'px'; }
+    else if (s.kind === 'tape') { el.style.cssText = `width:${260*s.size*k}px;height:${46*s.size*k}px;opacity:.6;background:repeating-linear-gradient(115deg,${COLOURS[s.c]} 0 ${12*s.size*k}px,${COLOURS[s.c]}bb ${12*s.size*k}px ${24*s.size*k}px)`; }
+    else { el.textContent = s.v; el.style.fontSize = 38 * s.size * k + 'px'; el.style.color = COLOURS[s.c]; }
+    el.style.left = s.x * k + 'px'; el.style.top = s.y * k + 'px'; el.style.transform = `translate(-50%,-50%) rotate(${s.turn}deg)`;
+    box.append(el);
+  }
+}
+let drag = null;
+$('stickers').addEventListener('pointerdown', e => {
+  if (drag) return;
+  const el = e.target.closest('.sticker'), was = selected; e.preventDefault();
+  selected = el ? el.dataset.id : null;
+  if (el) { const s = cur.stickers.find(s => s.id === selected); drag = { id: e.pointerId, s, x: e.clientX, y: e.clientY, sx: s.x, sy: s.y, moved: false }; try { $('stickers').setPointerCapture(e.pointerId); } catch {} }
+  if (was !== selected) { placeStickers(); tray(); }
+});
+$('stickers').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const k = $('page').clientWidth / W, dx = (e.clientX - drag.x) / k, dy = (e.clientY - drag.y) / k;
+  if (!drag.moved) { if (Math.hypot(dx, dy) < 5) return; drag.moved = true; remember(); buttons(); }
+  drag.s.x = Math.min(W, Math.max(0, drag.sx + dx)); drag.s.y = Math.min(H, Math.max(0, drag.sy + dy)); placeStickers();
+});
+for (const t of ['pointerup','pointercancel']) $('stickers').addEventListener(t, e => { if (drag && e.pointerId === drag.id) { if (drag.moved) touch(); drag = null; } });
+function addSticker(kind, v, c) {
+  remember(); const r = n => (Math.random() - .5) * n;
+  cur.stickers.push({ id: crypto.randomUUID(), kind, v, c, x: W/2 + r(260), y: H/2 + r(360), size: kind === 'art' ? 1.2 : 1, turn: Math.round(r(16)) });
+  touch(); placeStickers(); buttons();
+}
+
+/* ---------- Trays ---------- */
+function make(tag, props = {}, ...kids) {
+  const e = document.createElement(tag); const { style, label, ...rest } = props; Object.assign(e, rest);
+  if (style) e.style.cssText = style; if (label) { e.setAttribute('aria-label', label); e.title = label; } e.append(...kids); return e;
+}
+const row = (...k) => make('div', { className: 'row' }, ...k);
+const swatch = (c, name, on, onclick) => { const b = make('button', { className: 'sw' + (on ? ' on' : ''), style: 'background:' + c, label: name, onclick }); b.setAttribute('aria-pressed', on); return b; };
+const choice = (text, on, onclick) => { const b = make('button', { className: 'btn' + (on ? ' on' : ''), onclick }, text); b.setAttribute('aria-pressed', on); return b; };
+function tray() {
+  const t = $('tray'), out = [];
+  if (mode === 'draw') {
+    out.push(row(...Object.keys(TOOLS).map(k => choice(TOOLS[k].name, tool === k, () => { tool = k; conf.set('tool', k); tray(); }))));
+    const now = tool === 'hl' ? hlColour : colour, pick = c => { if (tool === 'hl') conf.set('hlColour', hlColour = c); else conf.set('colour', colour = c); tray(); };
+    const thick = TOOLS[tool].sizes.map((w, i) => { const d = [6,12,20][i]; const b = make('button', { className: 'thick' + (sizes[tool] === i ? ' on' : ''), label: ['Thin','Medium','Thick'][i], onclick: () => { sizes[tool] = i; tray(); } }, make('i', { style: `width:${d}px;height:${d}px` })); b.setAttribute('aria-pressed', sizes[tool] === i); return b; });
+    out.push(row(...thick));
+    if (tool !== 'eraser') {
+      const list = tool === 'hl' ? Object.values(COLOURS).slice(1) : PENS;
+      const any = make('input', { type: 'color', value: now, label: 'Any colour' }); any.onchange = () => pick(any.value);
+      out.push(row(...list.map((c, i) => swatch(c, 'Colour ' + (i + 1), now === c, () => pick(c))), any));
+    }
+    const f = make('input', { type: 'checkbox', checked: finger, onchange: () => { finger = f.checked; conf.set('finger', finger ? '1' : '0'); } });
+    out.push(make('label', { className: 'note' }, f, ' Draw with finger'));
+  } else if (mode === 'paper') {
+    const set = o => { remember(); Object.assign(cur, o); touch(); drawAll(); };
+    out.push(row(...PAPERS.map(p => choice(p[0].toUpperCase() + p.slice(1), cur.paper === p, () => set({ paper: p })))));
+    out.push(row(...Object.keys(TINTS).map(k => swatch(TINTS[k], k, cur.tint === k, () => set({ tint: k })))));
+  } else {
+    const s = cur.stickers.find(s => s.id === selected);
+    if (s) {
+      const slide = (name, key, min, max, st) => {
+        let started = false; const r = make('input', { type: 'range', label: name }); r.min = min; r.max = max; r.step = st; r.value = s[key];
+        r.oninput = () => { if (!started) { started = true; remember(); buttons(); } s[key] = +r.value; placeStickers(); touch(); }; r.onchange = () => { started = false; };
+        return make('label', { className: 'range' }, name, r);
+      };
+      out.push(row(slide('Size', 'size', .4, 4, .05), slide('Turn', 'turn', -180, 180, 1)));
+      out.push(row(...Object.keys(COLOURS).map(k => swatch(COLOURS[k], k, s.c === k, () => { remember(); s.c = k; touch(); placeStickers(); tray(); buttons(); }))));
+      out.push(row(
+        make('button', { className: 'btn', onclick: () => { remember(); cur.stickers = [...cur.stickers.filter(x => x !== s), s]; touch(); placeStickers(); buttons(); } }, 'Bring to front'),
+        make('button', { className: 'btn bad', onclick: () => { remember(); cur.stickers = cur.stickers.filter(x => x !== s); selected = null; touch(); drawAll(); } }, 'Remove'),
+        make('button', { className: 'btn', onclick: () => { selected = null; placeStickers(); tray(); } }, 'Done')));
+    } else {
+      out.push(row(make('button', { className: 'btn', onclick: async () => { const w = await ask({ title:'Add some words', input:'Type here', yes:'Add', no:'Cancel' }); if (w && unlocked) addSticker('text', w, 'ink'); } }, 'Words'),
+        make('button', { className: 'btn', onclick: () => addSticker('tape', '', 'butter') }, 'Tape')));
+      out.push(make('div', { className: 'sheet' }, ...Object.keys(ART).map(k => { const b = make('button', { label: k, onclick: () => addSticker('art', k, ART[k][0]) }); b.innerHTML = artSVG(k, ART[k][0]); return b; })));
+      out.push(make('div', { className: 'note' }, 'Tap to add, drag to move. Tap one on the page to resize, turn or recolour it.'));
+    }
+  }
+  t.replaceChildren(...out);
+  for (const b of $('modes').children) { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-pressed', b.dataset.m === mode); }
+  $('page').classList.toggle('decorate', mode === 'decorate');
+  fit();
+}
+for (const b of $('modes').children) b.onclick = () => { mode = b.dataset.m; selected = null; tray(); placeStickers(); };
+
+/* ---------- Editor ---------- */
+const niceDate = t => new Date(t).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+function fit() {
+  if (!cur || $('editor').hidden) return;
+  const s = $('stage'), w = Math.floor(Math.min(s.clientWidth, s.clientHeight * W / H)), p = $('page');
+  if (p.clientWidth !== w) { p.style.width = w + 'px'; p.style.height = w * H / W + 'px'; placeStickers(); }
+}
+new ResizeObserver(fit).observe($('stage'));
+function drawAll() { const c = $('paper').getContext('2d'); c.setTransform(RES,0,0,RES,0,0); drawPaper(c, cur); redraw(); placeStickers(); tray(); buttons(); }
+function openPage(p) {
+  if (p !== cur) { past = []; future = []; }
+  act = null; cur = p; selected = null; show('editor'); $('title').value = p.title; $('date').textContent = niceDate(p.created); drawAll();
+}
+function newPage() {
+  const last = cur || pages[pages.length - 1];
+  const p = { id: crypto.randomUUID(), created: Date.now(), modified: Date.now(), title: '', paper: last ? last.paper : 'dotted', tint: last ? last.tint : 'white', strokes: [], stickers: [] };
+  pages.push(p); mode = 'draw'; openPage(p); touch();
+}
+$('title').oninput = () => { cur.title = $('title').value; touch(); };
+$('title').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('back').onclick = goHome; $('add').onclick = newPage;
+$('prev').onclick = () => openPage(pages[pages.indexOf(cur) - 1]);
+$('next').onclick = () => openPage(pages[pages.indexOf(cur) + 1]);
+$('bin').onclick = async () => {
+  if (!await ask({ title:'Delete this page?', text:'It will be gone for good.', yes:'Delete', no:'Keep it', bad:true }) || !unlocked) return;
+  const id = cur.id;
+  try { await tx('readwrite', s => s.delete(id)); dirty.delete(id); pages = pages.filter(p => p.id !== id); goHome(); }
+  catch { ask({ title:"That page didn't delete", text:'Nothing has changed. Try again in a moment.', yes:'OK' }); }
+};
+
+/* ---------- Home ---------- */
+const thumbs = new Map();
+function thumb(p) {
+  const old = thumbs.get(p.id); if (old && old.at === p.modified) return old.c;
+  const make2 = () => { const c = document.createElement('canvas'); c.width = 360; c.height = 480; const x = c.getContext('2d'); x.scale(.4, .4); return [c, x]; };
+  const [c, x] = make2(), [i, y] = make2(); drawPaper(x, p);
+  for (const s of p.stickers) {
+    x.save(); x.translate(s.x, s.y); x.rotate(s.turn * Math.PI / 180); x.scale(s.size, s.size);
+    if (s.kind === 'art') { x.translate(-50, -50); const ps = ART[s.v][1].map(q => [new Path2D(q[0]), q[1]]); x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = '#fff'; ps.forEach(q => x.stroke(q[0])); ps.forEach(q => { x.fillStyle = partFill(q[1], s.c); x.fill(q[0], 'evenodd'); }); }
+    else if (s.kind === 'tape') { x.globalAlpha = .55; x.fillStyle = COLOURS[s.c]; x.fillRect(-130, -23, 260, 46); }
+    else { x.fillStyle = COLOURS[s.c]; x.font = '38px ui-serif, Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s.v, 0, 0); }
+    x.restore();
+  }
+  p.strokes.forEach(s => stroke(y, s)); x.setTransform(1,0,0,1,0,0); x.drawImage(i, 0, 0);
+  thumbs.set(p.id, { at: p.modified, c }); return c;
+}
+function goHome() {
+  flush(); cur = null; show('home');
+  const card = (top, name, sub, onclick) => make('button', { className: 'card', onclick }, top, make('b', {}, name), make('small', {}, sub));
+  $('grid').replaceChildren(card(make('span', { className: 'blank' }, '+'), 'New page', '', newPage), ...[...pages].reverse().map(p => card(thumb(p), p.title.trim() || 'Untitled', niceDate(p.created), () => openPage(p))));
+  const b = conf.get('backup'); $('backupNote').textContent = !pages.length ? '' : b ? 'Last backup: ' + niceDate(+b) : 'Not backed up yet';
+}
+$('lockNow').onclick = () => lockScreen('enter');
+$('newCode').onclick = () => lockScreen('change');
+
+/* ---------- Backups ---------- */
+let picking = false;
+$('backup').onclick = async () => {
+  await flush();
+  const name = 'Hideaway backup ' + new Date().toISOString().slice(0, 10) + '.json';
+  const file = new File([JSON.stringify({ app: 'hideaway', version: 1, pages })], name, { type: 'application/json' });
+  const phone = navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] });
+  picking = true;
+  try {
+    if (phone) await navigator.share({ files: [file] });
+    else { const a = make('a', { href: URL.createObjectURL(file), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+    conf.set('backup', Date.now()); goHome();
+  } catch (e) { if (e.name !== 'AbortError') ask({ title:"The backup didn't save", text: e.message, yes:'OK' }); }
+  setTimeout(() => { picking = false; }, 1000);
+};
+$('restore').onclick = () => { picking = true; $('file').value = ''; $('file').click(); };
+$('file').addEventListener('cancel', () => { picking = false; });
+const num = (n, lo, hi) => Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+// Checks everything in a backup before letting it in.
+function clean(p) {
+  if (!p || typeof p.id !== 'string' || !Array.isArray(p.strokes) || !Array.isArray(p.stickers)) throw 0;
+  return { id: p.id, created: num(p.created, 0, 8e15), modified: num(p.modified, 0, 8e15), title: String(p.title || '').slice(0, 80), paper: PAPERS.includes(p.paper) ? p.paper : 'plain', tint: Object.hasOwn(TINTS, p.tint) ? p.tint : 'white',
+    strokes: p.strokes.filter(s => Object.hasOwn(TOOLS, s.t) && /^#[0-9a-f]{6}$/i.test(s.c) && Array.isArray(s.p) && s.p.length >= 3 && s.p.length % 3 === 0 && s.p.every(Number.isFinite)).map(s => ({ t: s.t, c: s.c, w: num(s.w, .5, 200), p: s.p })),
+    stickers: p.stickers.filter(s => Object.hasOwn(COLOURS, s.c) && (s.kind === 'art' ? Object.hasOwn(ART, s.v) : ['tape','text'].includes(s.kind))).map(s => ({ id: crypto.randomUUID(), kind: s.kind, v: String(s.v), c: s.c, x: num(s.x, 0, W), y: num(s.y, 0, H), size: num(s.size, .4, 4), turn: num(s.turn, -180, 180) })) };
+}
+$('file').onchange = async () => {
+  picking = false; const f = $('file').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'hideaway') throw 0;
+    let n = 0; const list = d.pages.map(clean);
+    for (const p of list) { const i = pages.findIndex(q => q.id === p.id); if (i < 0) pages.push(p); else if (p.modified > pages[i].modified) pages[i] = p; else continue; dirty.add(p.id); n++; }
+    pages.sort((a, b) => a.created - b.created); await flush(); goHome();
+    ask({ title: n ? `${n} page${n > 1 ? 's' : ''} restored` : 'Nothing to restore', text: n ? 'Your other pages are untouched.' : 'Everything in that backup is already here.', yes:'Lovely' });
+  } catch { ask({ title:"That file didn't work", text:"It doesn't look like a Hideaway backup. Nothing has changed.", yes:'OK' }); }
+};
+
+/* ---------- Start, and lock when put away ---------- */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') return;
+  if (act) cancel();
+  flush(); if (unlocked && !picking && conf.get('code')) { if ($('dlg').open) $('dlg').close(); lockScreen('enter'); }
+});
+addEventListener('pagehide', flush);
+async function start() {
+  try { db = await openDB(); pages = (await tx('readonly', s => s.getAll())).sort((a, b) => a.created - b.created); }
+  catch (e) { return ask({ title:"Your diary couldn't open", text:'Close the app fully and open it again. If you are in a private tab, use a normal one.', yes:'OK' }); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  lockScreen(conf.get('code') ? 'enter' : 'new');
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('peek').onclick = start;
+if (navigator.standalone === false) show('install'); else start();
+</script>
+</body>
+</html>
